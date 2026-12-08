@@ -1,5 +1,6 @@
 /vendor/
 /.idea/
+/.freebuff/
 /.php-cs-fixer.php
 /phpstan.neon
 .php-cs-fixer.cache
