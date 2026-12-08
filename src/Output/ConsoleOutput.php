@@ -15,6 +15,19 @@ use Override;
 class ConsoleOutput implements OutputInterface
 {
     /**
+     * Whether STDOUT is an interactive terminal that supports ANSI control sequences.
+     *
+     * Used by {@see \KasCor\ConsoleProgressBar} to decide between in-place redraws
+     * and plain line-by-line output (redirected files, CI logs, non-CLI SAPIs).
+     *
+     * @return bool True when STDOUT is a TTY
+     */
+    public function isInteractive(): bool
+    {
+        return \defined('STDOUT') && \stream_isatty(\STDOUT);
+    }
+
+    /**
      * Write raw text to STDOUT.
      *
      * @param string $text The text to output

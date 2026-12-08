@@ -86,6 +86,17 @@ class ConsoleProgressBar
      */
     public bool $showFinishReport = true;
 
+    /**
+     * Whether the output may use terminal control sequences (carriage returns and ANSI escapes).
+     *
+     * Detected automatically from the output handler: `ConsoleOutput` uses control
+     * sequences only when STDOUT is an interactive terminal, custom handlers are
+     * assumed to support them. Can be overridden via config. When disabled, every
+     * progress update is printed as a complete line without `\r` or escape codes,
+     * which keeps redirected output (files, CI logs) readable.
+     */
+    public bool $useAnsi;
+
     /** Date/time format for message timestamps and finish report (PHP date format) */
     public string $timeMessageFormat = 'd.m.Y H:i:s';
 
@@ -123,6 +134,7 @@ class ConsoleProgressBar
 
         $this->limit = (float) $limit;
         $this->startTime = \microtime(true);
+        $this->useAnsi = !($this->output instanceof ConsoleOutput) || $this->output->isInteractive();
 
         foreach ($config as $key => $value) {
             match ($key) {
@@ -134,6 +146,7 @@ class ConsoleProgressBar
                 'showPassedTime' => $this->showPassedTime = $this->assertConfigBool($key, $value),
                 'showEstimatedTime' => $this->showEstimatedTime = $this->assertConfigBool($key, $value),
                 'showFinishReport' => $this->showFinishReport = $this->assertConfigBool($key, $value),
+                'useAnsi' => $this->useAnsi = $this->assertConfigBool($key, $value),
                 'timeMessageFormat' => $this->timeMessageFormat = $this->assertConfigString($key, $value),
                 'progressBarSize' => $this->progressBarSize = $this->assertConfigInt($key, $value),
                 'progressBarFullChar' => $this->progressBarFullChar = $this->assertConfigString($key, $value),
@@ -150,18 +163,23 @@ class ConsoleProgressBar
      * Update and output the progress bar.
      *
      * Prints the current progress state (spinner, bar, position, percent, times)
-     * to the configured output handler. When progress reaches the limit and
-     * showFinishReport is enabled, also prints the finish report (once).
+     * to the configured output handler. When progress reaches or passes the limit
+     * and showFinishReport is enabled, also prints the finish report (once).
+     *
+     * The position is clamped to the 0..limit range, so a jump over the limit still
+     * completes the bar and triggers the report instead of rendering values above 100%.
      *
      * @param int|null    $currentPosition Current progress position (null to keep previous)
      * @param string|null $message         Optional message to print before the progress bar
      */
     public function output(?int $currentPosition = null, ?string $message = null): void
     {
-        $this->currentPosition = $currentPosition ?? $this->currentPosition;
+        if ($currentPosition !== null) {
+            $this->currentPosition = \max(0, \min($currentPosition, (int) $this->limit));
+        }
 
         if ($message !== null && $message !== '') {
-            if ($this->messageCount > 0) {
+            if ($this->useAnsi && $this->messageCount > 0) {
                 $this->output->write("\033[1L");
             }
 
@@ -177,14 +195,18 @@ class ConsoleProgressBar
 
         $result = $this->getProgressString();
 
-        if ($this->lastStringLength > 0) {
-            $this->output->write(\str_repeat(' ', $this->lastStringLength) . "\r" . $result . "\r");
+        if ($this->useAnsi) {
+            if ($this->lastStringLength > 0) {
+                $this->output->write(\str_repeat(' ', $this->lastStringLength) . "\r" . $result . "\r");
+            } else {
+                $this->output->write($result . "\r");
+            }
+            $this->lastStringLength = \mb_strwidth($result);
         } else {
-            $this->output->write($result . "\r");
+            $this->output->writeln(\rtrim($result));
         }
-        $this->lastStringLength = \mb_strwidth($result);
 
-        if ($this->currentPosition === (int) $this->limit && $this->showFinishReport) {
+        if ($this->currentPosition >= (int) $this->limit && $this->showFinishReport) {
             $this->finishReport();
         }
     }
@@ -237,7 +259,11 @@ class ConsoleProgressBar
 
         $this->finishTime = \microtime(true);
 
-        $this->output->write(\str_repeat(' ', $this->lastStringLength) . "\r");
+        if ($this->useAnsi) {
+            $this->output->write(\str_repeat(' ', $this->lastStringLength) . "\r");
+            $this->lastStringLength = 0;
+        }
+
         $this->output->write($this->getReportString() . \PHP_EOL);
     }
 

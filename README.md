@@ -172,6 +172,14 @@ foreach (range(1, 5) as $i) {
 $progressBar->finishReport(); // print manually
 ```
 
+### Non-interactive output
+
+When the output is not a terminal (redirected to a file, CI logs), the progress bar detects it and prints every update as a plain line — no carriage returns, no ANSI escape codes. Detection applies to `ConsoleOutput` (STDOUT TTY check); custom handlers are assumed to support control sequences. Override it explicitly with the `useAnsi` option:
+
+```php
+$progressBar = new ConsoleProgressBar(5, ['useAnsi' => false]);
+```
+
 ## Config reference
 
 | Property | Type | Description | Default |
@@ -184,6 +192,7 @@ $progressBar->finishReport(); // print manually
 | showPassedTime | boolean | Show passed time | `true` |
 | showEstimatedTime | boolean | Show estimated remaining time | `true` |
 | showFinishReport | boolean | Print the finish report automatically on completion (a manual `finishReport()` call prints regardless) | `true` |
+| useAnsi | boolean | Use `\r` and ANSI escape codes for in-place redraws; detected from the output handler by default | STDOUT TTY |
 | timeMessageFormat | string | PHP date format for timestamps | `d.m.Y H:i:s` |
 | progressBarSize | int | Width of the progress bar in characters | `50` |
 | progressBarFullChar | string | Character for filled portion | `#` |

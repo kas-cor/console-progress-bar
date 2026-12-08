@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `useAnsi` option: when disabled, progress updates are printed as plain lines without `\r` or ANSI escapes. It is detected automatically (STDOUT TTY for `ConsoleOutput`) and can be overridden via config
+- `ConsoleOutput::isInteractive()` — reports whether STDOUT is a TTY
+
+### Fixed
+- The finish report is now printed when the position jumps over the limit instead of landing exactly on it
+- The position is clamped to the `0..limit` range, so the bar no longer renders positions above 100% (or below 0%) and `Passed elements` cannot exceed the limit
+
 ## [0.2.0] - 2026-12-08
 
 ### Fixed

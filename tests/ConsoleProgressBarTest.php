@@ -168,18 +168,118 @@ class ConsoleProgressBarTest extends TestCase
         $this->assertStringContainsString('3/5', $captured);
     }
 
-    public function testOutputPositionExceedsLimit(): void
+    public function testOutputPositionExceedsLimitIsClamped(): void
     {
         $captured = '';
         $bar = new ConsoleProgressBar(5, [], new CallbackOutput(function (string $t) use (&$captured): void {
             $captured .= $t;
         }));
         $bar->output(10);
-        // Position 10 with limit 5: percent = 10/5*100 = 200%
-        $this->assertStringContainsString('10/5', $captured);
-        $this->assertStringContainsString('200.00%', $captured);
-        // Negative estimate is clamped to zero instead of rendering garbage time
+        // Position 10 with limit 5 is clamped to 5, so nothing above 100% is rendered
+        $this->assertStringContainsString('5/5', $captured);
+        $this->assertStringContainsString('100.00%', $captured);
+        $this->assertStringNotContainsString('200.00%', $captured);
         $this->assertStringContainsString('estimated: now', $captured);
+        $this->assertStringContainsString('Passed elements: 5', $captured);
+    }
+
+    /**
+     * A position that jumps over the limit must still complete the bar and print the report.
+     */
+    public function testPositionJumpOverLimitPrintsFinishReport(): void
+    {
+        $captured = '';
+        $bar = new ConsoleProgressBar(10, [], new CallbackOutput(function (string $t) use (&$captured): void {
+            $captured .= $t;
+        }));
+
+        $bar->output(3);
+        $captured = '';
+        $bar->output(12);
+
+        $this->assertSame(1, \substr_count($captured, 'Start:'));
+        $this->assertStringContainsString('10/10', $captured);
+        $this->assertStringContainsString('Passed elements: 10', $captured);
+    }
+
+    public function testNegativePositionIsClampedToZero(): void
+    {
+        $captured = '';
+        $bar = new ConsoleProgressBar(5, [], new CallbackOutput(function (string $t) use (&$captured): void {
+            $captured .= $t;
+        }));
+        $bar->output(-3);
+
+        $this->assertStringContainsString('0/5', $captured);
+        $this->assertStringContainsString('00.00%', $captured);
+        $this->assertStringNotContainsString('-3', $captured);
+        $this->assertStringNotContainsString('Start:', $captured);
+    }
+
+    // ====================================================
+    // Non-interactive (non-TTY) output
+    // ====================================================
+
+    public function testNonAnsiOutputUsesPlainLines(): void
+    {
+        $captured = '';
+        $bar = new ConsoleProgressBar(2, [
+            'useAnsi' => false,
+        ], new CallbackOutput(function (string $t) use (&$captured): void {
+            $captured .= $t;
+        }));
+
+        $bar->output(1, 'first');
+        $bar->output(2);
+
+        $this->assertStringNotContainsString("\r", $captured);
+        $this->assertStringNotContainsString("\033", $captured);
+        // Every message and progress update is a complete line
+        $this->assertStringContainsString('first' . \PHP_EOL, $captured);
+        $this->assertStringContainsString('2/2', $captured);
+        $this->assertStringContainsString('Passed elements: 2', $captured);
+    }
+
+    public function testNonAnsiOutputDoesNotLeaveTrailingPadding(): void
+    {
+        $captured = '';
+        $bar = new ConsoleProgressBar(2, [
+            'useAnsi' => false,
+        ], new CallbackOutput(function (string $t) use (&$captured): void {
+            $captured .= $t;
+        }));
+
+        $bar->output(1);
+
+        $this->assertStringNotContainsString('   ' . \PHP_EOL, $captured);
+    }
+
+    public function testUseAnsiFollowsConsoleOutputInteractivity(): void
+    {
+        $bar = new ConsoleProgressBar(1);
+
+        $this->assertSame((new ConsoleOutput())->isInteractive(), $bar->useAnsi);
+    }
+
+    public function testCustomOutputAssumesAnsiSupport(): void
+    {
+        $bar = new ConsoleProgressBar(1, [], new RecordingOutput());
+
+        $this->assertTrue($bar->useAnsi);
+    }
+
+    public function testConsoleOutputIsInteractiveMatchesStdout(): void
+    {
+        $expected = \defined('STDOUT') && \stream_isatty(\STDOUT);
+
+        $this->assertSame($expected, (new ConsoleOutput())->isInteractive());
+    }
+
+    public function testUseAnsiCanBeDisabledForInteractiveOutput(): void
+    {
+        $bar = new ConsoleProgressBar(1, ['useAnsi' => false]);
+
+        $this->assertFalse($bar->useAnsi);
     }
 
     public function testOutputPositionAtLimitTriggersFinishReport(): void
