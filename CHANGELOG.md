@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-08
+
 ### Changed
 - `minSecondsBetweenRedraws` now defaults to `0` (no throttling): every `output()` call draws a frame again, so existing consumers do not silently lose frames. Set a positive interval such as `0.1` to throttle tight loops
 
@@ -140,7 +142,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Customizable appearance (chars, size, separator, element order)
 - 11 example scripts
 
-[Unreleased]: https://github.com/kas-cor/console-progress-bar/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/kas-cor/console-progress-bar/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/kas-cor/console-progress-bar/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/kas-cor/console-progress-bar/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/kas-cor/console-progress-bar/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/kas-cor/console-progress-bar/compare/v0.0.7...v0.1.0
