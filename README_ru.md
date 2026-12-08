@@ -161,6 +161,8 @@ foreach (range(1, 5) as $i) {
 
 ### Ручной финальный отчёт
 
+`showFinishReport` управляет только автоматическим отчётом при достижении лимита. Явный вызов `finishReport()` печатает всегда и не более одного раза:
+
 ```php
 $progressBar = new ConsoleProgressBar(5, ['showFinishReport' => false]);
 foreach (range(1, 5) as $i) {
@@ -181,7 +183,7 @@ $progressBar->finishReport(); // вывести вручную
 | showPercent | boolean | Показывать процент `50.00%` | `true` |
 | showPassedTime | boolean | Показывать прошедшее время | `true` |
 | showEstimatedTime | boolean | Показывать оценочное оставшееся время | `true` |
-| showFinishReport | boolean | Показывать финальный отчёт по завершении | `true` |
+| showFinishReport | boolean | Печатать финальный отчёт автоматически по завершении (ручной `finishReport()` печатает независимо от флага) | `true` |
 | timeMessageFormat | string | PHP формат даты для временных меток | `d.m.Y H:i:s` |
 | progressBarSize | int | Ширина прогресс-бара в символах | `50` |
 | progressBarFullChar | string | Символ заполненной части | `#` |
@@ -196,7 +198,7 @@ $progressBar->finishReport(); // вывести вручную
 |---|---|
 | `output(?int $position, ?string $message)` | Обновить и отобразить прогресс-бар |
 | `getProgressData(): array` | Получить текущие данные прогресса (проценты, время, позицию) |
-| `finishReport(): void` | Вывести финальный отчёт вручную |
+| `finishReport(): void` | Вывести финальный отчёт вручную (всегда печатает, не более одного раза) |
 | `setOutput(OutputInterface $output): void` | Установить свой обработчик вывода |
 | `getOutput(): OutputInterface` | Получить текущий обработчик вывода |
 

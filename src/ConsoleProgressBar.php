@@ -37,7 +37,7 @@ class ConsoleProgressBar
     /** @var int Current progress position (0 to limit) */
     private int $currentPosition = 0;
 
-    /** @var int Length of the last printed progress string (used for overwriting) */
+    /** @var int Display width (in terminal columns) of the last printed progress string (used for overwriting) */
     private int $lastStringLength = 0;
 
     /** @var int Counter for spinner animation cycle */
@@ -78,7 +78,12 @@ class ConsoleProgressBar
     /** Whether to show estimated remaining time */
     public bool $showEstimatedTime = true;
 
-    /** Whether to show the finish report when progress reaches the limit */
+    /**
+     * Whether to print the finish report automatically when progress reaches the limit.
+     *
+     * Only affects the automatic report triggered by {@see output()};
+     * a manual {@see finishReport()} call prints regardless of this flag.
+     */
     public bool $showFinishReport = true;
 
     /** Date/time format for message timestamps and finish report (PHP date format) */
@@ -146,7 +151,7 @@ class ConsoleProgressBar
      *
      * Prints the current progress state (spinner, bar, position, percent, times)
      * to the configured output handler. When progress reaches the limit and
-     * showFinishReport is enabled, also prints the finish report.
+     * showFinishReport is enabled, also prints the finish report (once).
      *
      * @param int|null    $currentPosition Current progress position (null to keep previous)
      * @param string|null $message         Optional message to print before the progress bar
@@ -155,7 +160,7 @@ class ConsoleProgressBar
     {
         $this->currentPosition = $currentPosition ?? $this->currentPosition;
 
-        if ($message) {
+        if ($message !== null && $message !== '') {
             if ($this->messageCount > 0) {
                 $this->output->write("\033[1L");
             }
@@ -166,7 +171,7 @@ class ConsoleProgressBar
                 $msg .= \date($this->timeMessageFormat) . $this->separator;
             }
             $msg .= $message;
-            $this->output->write($msg . "\n");
+            $this->output->writeln($msg);
             $this->messageCount++;
         }
 
@@ -177,15 +182,10 @@ class ConsoleProgressBar
         } else {
             $this->output->write($result . "\r");
         }
-        $this->lastStringLength = \mb_strlen($result);
+        $this->lastStringLength = \mb_strwidth($result);
 
-        if ($this->currentPosition === (int) $this->limit) {
-            $this->finishTime = $this->finishTime ?? \microtime(true);
-
-            if ($this->showFinishReport) {
-                $this->output->write(\str_repeat(' ', $this->lastStringLength) . "\r");
-                $this->output->write($this->getReportString() . \PHP_EOL);
-            }
+        if ($this->currentPosition === (int) $this->limit && $this->showFinishReport) {
+            $this->finishReport();
         }
     }
 
@@ -223,13 +223,19 @@ class ConsoleProgressBar
      * Print the finish report.
      *
      * Outputs a summary with start time, finish time, total processed items,
-     * and total elapsed time. Respects the showFinishReport flag.
+     * and total elapsed time. An explicit call always prints, even when
+     * showFinishReport is disabled.
+     *
+     * The report is printed at most once: the recorded finish time doubles as
+     * the "already reported" marker, so calling this method again is a no-op.
      */
     public function finishReport(): void
     {
-        if (!$this->showFinishReport) {
+        if ($this->finishTime !== null) {
             return;
         }
+
+        $this->finishTime = \microtime(true);
 
         $this->output->write(\str_repeat(' ', $this->lastStringLength) . "\r");
         $this->output->write($this->getReportString() . \PHP_EOL);
@@ -342,13 +348,15 @@ class ConsoleProgressBar
      */
     private function getReportString(): string
     {
-        $progress = $this->getProgressData();
+        $finishTime = $this->finishTime ?? \microtime(true);
+        // Measure the elapsed time up to the finish moment, not up to the report printing
+        $passedTime = $finishTime - $this->startTime;
 
         $result = '=================' . \PHP_EOL;
         $result .= 'Start: ' . \date($this->timeMessageFormat, (int) $this->startTime) . \PHP_EOL;
-        $result .= 'Finish: ' . \date($this->timeMessageFormat, (int) ($this->finishTime ?? \microtime(true))) . \PHP_EOL;
+        $result .= 'Finish: ' . \date($this->timeMessageFormat, (int) $finishTime) . \PHP_EOL;
         $result .= 'Passed elements: ' . $this->currentPosition . \PHP_EOL;
-        $result .= 'Passed time: ' . ($this->getTimeString($progress['passed_time']) ?: 'now') . \PHP_EOL;
+        $result .= 'Passed time: ' . ($this->getTimeString($this->formatTime($passedTime)) ?: 'now') . \PHP_EOL;
 
         return $result;
     }

@@ -13,6 +13,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Config values are now type-checked, throwing a clear `\InvalidArgumentException` instead of a `TypeError`
 - Negative estimated time (position beyond the limit) is clamped to zero
 - `LoggerOutput::write()` strips ANSI escape sequences so cursor-positioning writes are not logged
+- The message `'0'` was silently dropped by `output()` because of a falsy `if ($message)` check
+- Line overwriting measured the previous progress string in characters instead of terminal columns, leaving artifacts after wide characters (CJK, emoji)
+- Messages are now emitted through `OutputInterface::writeln()` instead of `write($message . "\n")`
+- The finish report was printed twice when `output()` was called again at the limit
+- `Passed time` in the finish report is now measured up to the finish moment instead of up to the report printing
+
+### Changed
+- `showFinishReport` now controls only the automatic report printed at the limit; an explicit `finishReport()` call prints regardless of the flag
+- `finishReport()` is idempotent — the report is printed at most once
 
 ## [0.1.0] - 2026-07-17
 

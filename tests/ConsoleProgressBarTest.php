@@ -8,6 +8,8 @@ use InvalidArgumentException;
 use KasCor\ConsoleProgressBar;
 use KasCor\Output\CallbackOutput;
 use KasCor\Output\ConsoleOutput;
+use KasCor\Output\OutputInterface;
+use Override;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
 use RuntimeException;
@@ -672,26 +674,140 @@ class ConsoleProgressBarTest extends TestCase
         $this->assertStringContainsString('Passed time: now', $captured);
     }
 
-    public function testFinishReportWithDisabledFlag(): void
+    /**
+     * showFinishReport only controls the automatic report;
+     * an explicit finishReport() call prints regardless of the flag.
+     */
+    public function testFinishReportPrintsWhenShowFinishReportDisabled(): void
     {
-        $bar = new ConsoleProgressBar(5, ['showFinishReport' => false]);
-        \ob_start();
+        $captured = '';
+        $bar = new ConsoleProgressBar(5, ['showFinishReport' => false], new CallbackOutput(function (string $t) use (&$captured): void {
+            $captured .= $t;
+        }));
+
         $bar->finishReport();
-        $output = (string) \ob_get_clean();
-        $this->assertSame('', $output);
+
+        $this->assertStringContainsString('Start:', $captured);
+        $this->assertStringContainsString('Passed elements: 0', $captured);
     }
 
-    public function testFinishReportMultipleCalls(): void
+    public function testFinishReportIsIdempotent(): void
     {
         $captured = '';
         $bar = new ConsoleProgressBar(3, [], new CallbackOutput(function (string $t) use (&$captured): void {
             $captured .= $t;
         }));
-        $bar->finishReport();
-        $firstLen = \strlen($captured);
 
         $bar->finishReport();
-        $this->assertGreaterThan($firstLen, \strlen($captured));
+        $bar->finishReport();
+
+        $this->assertSame(1, \substr_count($captured, 'Start:'));
+    }
+
+    // ====================================================
+    // Message printing
+    // ====================================================
+
+    /**
+     * The string "0" is a falsy value in PHP but must still be printed as a message.
+     */
+    public function testMessageZeroIsPrinted(): void
+    {
+        $captured = '';
+        $bar = new ConsoleProgressBar(1, [
+            'showTimeMessage' => false,
+            'showFinishReport' => false,
+        ], new CallbackOutput(function (string $t) use (&$captured): void {
+            $captured .= $t;
+        }));
+
+        $bar->output(1, '0');
+
+        $this->assertStringStartsWith('0' . \PHP_EOL, $captured);
+    }
+
+    public function testEmptyMessageIsNotPrinted(): void
+    {
+        $output = new RecordingOutput();
+        $bar = new ConsoleProgressBar(1, ['showFinishReport' => false], $output);
+
+        $bar->output(1, '');
+
+        $this->assertNotContains(['writeln', ''], $output->calls);
+    }
+
+    /**
+     * Messages must be emitted through writeln() so the newline is owned by the output handler.
+     */
+    public function testMessageIsWrittenWithWriteln(): void
+    {
+        $output = new RecordingOutput();
+        $bar = new ConsoleProgressBar(1, [
+            'showTimeMessage' => false,
+            'showFinishReport' => false,
+        ], $output);
+
+        $bar->output(1, 'hello');
+
+        $this->assertContains(['writeln', 'hello'], $output->calls);
+        $this->assertNotContains(['write', 'hello' . \PHP_EOL], $output->calls);
+    }
+
+    /**
+     * Overwrite padding must use terminal columns, not character count:
+     * a wide character (e.g. CJK) occupies two columns.
+     */
+    public function testOverwritePaddingUsesDisplayWidth(): void
+    {
+        $captured = '';
+        $bar = new ConsoleProgressBar(2, [
+            'showTimeMessage' => false,
+            'orderElements' => ['spinner'],
+            'spinnerChars' => ['進'],
+        ], new CallbackOutput(function (string $t) use (&$captured): void {
+            $captured .= $t;
+        }));
+
+        $bar->output(1);
+        $captured = '';
+        $bar->output(2);
+
+        // "進" is 2 columns wide, plus the 5 trailing spaces of the progress string
+        $this->assertStringStartsWith(\str_repeat(' ', 7) . "\r", $captured);
+    }
+
+    // ====================================================
+    // Finish report idempotence and timing
+    // ====================================================
+
+    public function testFinishReportIsNotRepeatedOnSecondOutputAtLimit(): void
+    {
+        $captured = '';
+        $bar = new ConsoleProgressBar(3, [], new CallbackOutput(function (string $t) use (&$captured): void {
+            $captured .= $t;
+        }));
+
+        $bar->output(3);
+        $bar->output(3);
+
+        $this->assertSame(1, \substr_count($captured, 'Start:'));
+    }
+
+    /**
+     * The report must show the time elapsed up to the finish moment.
+     */
+    public function testReportPassedTimeReflectsFinishTime(): void
+    {
+        $captured = '';
+        $bar = new ConsoleProgressBar(1, [], new CallbackOutput(function (string $t) use (&$captured): void {
+            $captured .= $t;
+        }));
+
+        new ReflectionProperty(ConsoleProgressBar::class, 'startTime')->setValue($bar, \microtime(true) - 90000.0);
+
+        $bar->output(1);
+
+        $this->assertStringContainsString('Passed time: 1d 1h', $captured);
     }
 
     // ====================================================
@@ -710,6 +826,23 @@ class ConsoleProgressBarTest extends TestCase
         $this->assertStringContainsString('3/3', $captured);
         $this->assertStringNotContainsString('Start:', $captured);
         $this->assertStringNotContainsString('Finish:', $captured);
+    }
+
+    public function testManualFinishReportAfterLimitWithDisabledReportFlag(): void
+    {
+        $captured = '';
+        $bar = new ConsoleProgressBar(3, [
+            'showFinishReport' => false,
+        ], new CallbackOutput(function (string $t) use (&$captured): void {
+            $captured .= $t;
+        }));
+
+        $bar->output(3);
+        $captured = '';
+        $bar->finishReport();
+
+        $this->assertStringContainsString('Start:', $captured);
+        $this->assertStringContainsString('Passed elements: 3', $captured);
     }
 
     // ====================================================
@@ -955,5 +1088,26 @@ class ConsoleProgressBarTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         new ConsoleProgressBar(-5);
+    }
+}
+
+/**
+ * Output handler that records every write/writeln call for inspection.
+ */
+final class RecordingOutput implements OutputInterface
+{
+    /** @var list<array{0: string, 1: string}> Recorded calls as [method, text] pairs */
+    public array $calls = [];
+
+    #[Override]
+    public function write(string $text): void
+    {
+        $this->calls[] = ['write', $text];
+    }
+
+    #[Override]
+    public function writeln(string $text = ''): void
+    {
+        $this->calls[] = ['writeln', $text];
     }
 }

@@ -161,6 +161,8 @@ To print a message without changing the position, use `output(null, 'message')`.
 
 ### Manual finish report
 
+`showFinishReport` controls only the automatic report printed when progress reaches the limit. An explicit `finishReport()` call always prints, and prints at most once:
+
 ```php
 $progressBar = new ConsoleProgressBar(5, ['showFinishReport' => false]);
 foreach (range(1, 5) as $i) {
@@ -181,7 +183,7 @@ $progressBar->finishReport(); // print manually
 | showPercent | boolean | Show percentage `50.00%` | `true` |
 | showPassedTime | boolean | Show passed time | `true` |
 | showEstimatedTime | boolean | Show estimated remaining time | `true` |
-| showFinishReport | boolean | Show finish report on completion | `true` |
+| showFinishReport | boolean | Print the finish report automatically on completion (a manual `finishReport()` call prints regardless) | `true` |
 | timeMessageFormat | string | PHP date format for timestamps | `d.m.Y H:i:s` |
 | progressBarSize | int | Width of the progress bar in characters | `50` |
 | progressBarFullChar | string | Character for filled portion | `#` |
@@ -196,7 +198,7 @@ $progressBar->finishReport(); // print manually
 |---|---|
 | `output(?int $position, ?string $message)` | Update and display the progress bar |
 | `getProgressData(): array` | Get current progress data (percent, times, position) |
-| `finishReport(): void` | Print the finish report manually |
+| `finishReport(): void` | Print the finish report manually (always prints, at most once) |
 | `setOutput(OutputInterface $output): void` | Set a custom output handler |
 | `getOutput(): OutputInterface` | Get the current output handler |
 
