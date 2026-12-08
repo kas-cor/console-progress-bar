@@ -180,6 +180,14 @@ $progressBar->finishReport(); // вывести вручную
 $progressBar = new ConsoleProgressBar(5, ['useAnsi' => false]);
 ```
 
+### Троттлинг перерисовки
+
+Перерисовка ограничена параметром `minSecondsBetweenRedraws` (по умолчанию `0.1` секунды), поэтому плотные циклы не пишут на каждой итерации. Сообщение, финальный кадр на лимите и финальный отчёт печатаются всегда. Поставьте `0`, чтобы перерисовывать на каждый вызов:
+
+```php
+$progressBar = new ConsoleProgressBar(1_000_000, ['minSecondsBetweenRedraws' => 0]);
+```
+
 ## Справочник конфигурации
 
 | Свойство | Тип | Описание | По умолчанию |
@@ -193,6 +201,7 @@ $progressBar = new ConsoleProgressBar(5, ['useAnsi' => false]);
 | showEstimatedTime | boolean | Показывать оценочное оставшееся время | `true` |
 | showFinishReport | boolean | Печатать финальный отчёт автоматически по завершении (ручной `finishReport()` печатает независимо от флага) | `true` |
 | useAnsi | boolean | Использовать `\r` и ANSI-коды для перерисовки на месте; по умолчанию определяется по обработчику вывода | STDOUT — TTY |
+| minSecondsBetweenRedraws | float | Минимальный интервал между перерисовками в секундах (`0` отключает троттлинг) | `0.1` |
 | timeMessageFormat | string | PHP формат даты для временных меток | `d.m.Y H:i:s` |
 | progressBarSize | int | Ширина прогресс-бара в символах | `50` |
 | progressBarFullChar | string | Символ заполненной части | `#` |

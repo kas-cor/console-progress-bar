@@ -44,6 +44,9 @@ class ConsoleProgressBar
     private int $spinnerCounter = 0;
     private ?float $finishTime = null;
 
+    /** @var float|null Moment the last frame was drawn (null when nothing was drawn yet) */
+    private ?float $lastRedrawTime = null;
+
     /** @var int Number of message lines printed (used for cursor positioning) */
     private int $messageCount = 0;
 
@@ -97,6 +100,15 @@ class ConsoleProgressBar
      */
     public bool $useAnsi;
 
+    /**
+     * Minimum interval in seconds between progress bar redraws.
+     *
+     * Prevents flooding the output in tight loops: a frame requested sooner than
+     * this interval after the previous one is skipped. `0.0` disables throttling.
+     * Messages and the final frame at the limit are always printed regardless.
+     */
+    public float $minSecondsBetweenRedraws = 0.1;
+
     /** Date/time format for message timestamps and finish report (PHP date format) */
     public string $timeMessageFormat = 'd.m.Y H:i:s';
 
@@ -147,6 +159,7 @@ class ConsoleProgressBar
                 'showEstimatedTime' => $this->showEstimatedTime = $this->assertConfigBool($key, $value),
                 'showFinishReport' => $this->showFinishReport = $this->assertConfigBool($key, $value),
                 'useAnsi' => $this->useAnsi = $this->assertConfigBool($key, $value),
+                'minSecondsBetweenRedraws' => $this->minSecondsBetweenRedraws = $this->assertConfigSeconds($key, $value),
                 'timeMessageFormat' => $this->timeMessageFormat = $this->assertConfigString($key, $value),
                 'progressBarSize' => $this->progressBarSize = $this->assertConfigInt($key, $value),
                 'progressBarFullChar' => $this->progressBarFullChar = $this->assertConfigString($key, $value),
@@ -169,6 +182,10 @@ class ConsoleProgressBar
      * The position is clamped to the 0..limit range, so a jump over the limit still
      * completes the bar and triggers the report instead of rendering values above 100%.
      *
+     * Redraws are throttled by {@see $minSecondsBetweenRedraws} to keep tight loops
+     * cheap; a printed message, the final frame at the limit, and the finish report
+     * are always emitted.
+     *
      * @param int|null    $currentPosition Current progress position (null to keep previous)
      * @param string|null $message         Optional message to print before the progress bar
      */
@@ -177,6 +194,8 @@ class ConsoleProgressBar
         if ($currentPosition !== null) {
             $this->currentPosition = \max(0, \min($currentPosition, (int) $this->limit));
         }
+
+        $messagePrinted = false;
 
         if ($message !== null && $message !== '') {
             if ($this->useAnsi && $this->messageCount > 0) {
@@ -191,8 +210,46 @@ class ConsoleProgressBar
             $msg .= $message;
             $this->output->writeln($msg);
             $this->messageCount++;
+            $messagePrinted = true;
         }
 
+        $atLimit = $this->currentPosition >= (int) $this->limit;
+        $now = \microtime(true);
+
+        if ($atLimit || $messagePrinted || $this->shouldRedraw($now)) {
+            $this->drawProgress();
+            $this->lastRedrawTime = $now;
+        }
+
+        if ($atLimit && $this->showFinishReport) {
+            $this->finishReport();
+        }
+    }
+
+    /**
+     * Whether enough time has passed since the previous frame to draw another one.
+     *
+     * @param float $now Current time (microtime)
+     *
+     * @return bool True when a new frame should be drawn
+     */
+    private function shouldRedraw(float $now): bool
+    {
+        if ($this->minSecondsBetweenRedraws <= 0.0 || $this->lastRedrawTime === null) {
+            return true;
+        }
+
+        return $now - $this->lastRedrawTime >= $this->minSecondsBetweenRedraws;
+    }
+
+    /**
+     * Draw a single progress frame using the configured output handler.
+     *
+     * In interactive mode the frame overwrites the current line; otherwise it is
+     * printed as a plain line.
+     */
+    private function drawProgress(): void
+    {
         $result = $this->getProgressString();
 
         if ($this->useAnsi) {
@@ -204,10 +261,6 @@ class ConsoleProgressBar
             $this->lastStringLength = \mb_strwidth($result);
         } else {
             $this->output->writeln(\rtrim($result));
-        }
-
-        if ($this->currentPosition >= (int) $this->limit && $this->showFinishReport) {
-            $this->finishReport();
         }
     }
 
@@ -258,6 +311,8 @@ class ConsoleProgressBar
         }
 
         $this->finishTime = \microtime(true);
+
+        $this->lastRedrawTime = null;
 
         if ($this->useAnsi) {
             $this->output->write(\str_repeat(' ', $this->lastStringLength) . "\r");
@@ -461,6 +516,27 @@ class ConsoleProgressBar
         }
 
         return $value;
+    }
+
+    /**
+     * Validate that a config value is a non-negative number of seconds.
+     *
+     * @param string $key   Config key (used in the error message)
+     * @param mixed  $value Value to validate
+     *
+     * @throws InvalidArgumentException When the value is not a non-negative int or float
+     */
+    private function assertConfigSeconds(string $key, mixed $value): float
+    {
+        if (!\is_int($value) && !\is_float($value)) {
+            throw new InvalidArgumentException('Config key "' . $key . '" must be of type int|float, ' . \get_debug_type($value) . ' given');
+        }
+
+        if ($value < 0) {
+            throw new InvalidArgumentException('Config key "' . $key . '" must be zero or positive, got ' . $value);
+        }
+
+        return (float) $value;
     }
 
     /**
