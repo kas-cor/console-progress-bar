@@ -7,13 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-08
+
 ### Added
+- `minSecondsBetweenRedraws` option (default `0.1`): redraws are throttled so tight loops do not write on every iteration; messages, the final frame at the limit, and the finish report are always printed (`0` disables throttling)
 - `useAnsi` option: when disabled, progress updates are printed as plain lines without `\r` or ANSI escapes. It is detected automatically (STDOUT TTY for `ConsoleOutput`) and can be overridden via config
 - `ConsoleOutput::isInteractive()` — reports whether STDOUT is a TTY
 
 ### Fixed
 - The finish report is now printed when the position jumps over the limit instead of landing exactly on it
 - The position is clamped to the `0..limit` range, so the bar no longer renders positions above 100% (or below 0%) and `Passed elements` cannot exceed the limit
+- The scratch line left by the bar is no longer overwritten with spaces after the finish report
 
 ## [0.2.0] - 2026-12-08
 
@@ -133,7 +137,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Customizable appearance (chars, size, separator, element order)
 - 11 example scripts
 
-[Unreleased]: https://github.com/kas-cor/console-progress-bar/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/kas-cor/console-progress-bar/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/kas-cor/console-progress-bar/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/kas-cor/console-progress-bar/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/kas-cor/console-progress-bar/compare/v0.0.7...v0.1.0
 [0.0.7]: https://github.com/kas-cor/console-progress-bar/compare/0.0.6...v0.0.7
