@@ -23,6 +23,7 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           extensions: mbstring
+          coverage: pcov
           tools: composer:v2
 
       - name: Validate composer.json
@@ -33,3 +34,26 @@ jobs:
 
       - name: Static analysis & tests
         run: composer check
+
+      - name: Coverage must stay at 100%
+        if: matrix.php == '8.5'
+        run: |
+          php ./vendor/bin/phpunit --coverage-clover /tmp/coverage.xml
+          php -r '
+          $report = \simplexml_load_file("/tmp/coverage.xml");
+          if ($report === false) {
+              \fwrite(\STDERR, "Cannot read clover report\n");
+              exit(1);
+          }
+          $uncovered = [];
+          foreach ($report->xpath("//file/line[@type=\"stmt\"]") as $line) {
+              if ((int) $line["count"] === 0) {
+                  $uncovered[] = $line->xpath("ancestor::file")[0]["name"] . ":" . $line["num"];
+              }
+          }
+          if ($uncovered !== []) {
+              \fwrite(\STDERR, "Uncovered statements:\n" . \implode("\n", $uncovered) . "\n");
+              exit(1);
+          }
+          echo "All statements are covered\n";
+          '
