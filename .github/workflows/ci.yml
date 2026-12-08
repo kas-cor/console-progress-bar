@@ -32,10 +32,14 @@ jobs:
       - name: Install dependencies
         run: composer install --prefer-dist --no-progress
 
-      - name: Static analysis & tests
-        run: composer check
+      - name: Static analysis
+        run: composer phpstan
 
-      - name: Coverage must stay at 100%
+      - name: Tests
+        if: matrix.php != '8.5'
+        run: composer test
+
+      - name: Tests with coverage (must stay at 100%)
         if: matrix.php == '8.5'
         run: |
           php ./vendor/bin/phpunit --coverage-clover /tmp/coverage.xml
