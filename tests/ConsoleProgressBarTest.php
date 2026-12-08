@@ -147,9 +147,7 @@ class ConsoleProgressBarTest extends TestCase
     public function testOutputWithoutPositionUsesPreviousPosition(): void
     {
         $captured = '';
-        $bar = new ConsoleProgressBar(5, [
-            'minSecondsBetweenRedraws' => 0,
-        ], new CallbackOutput(function (string $t) use (&$captured): void {
+        $bar = new ConsoleProgressBar(5, [], new CallbackOutput(function (string $t) use (&$captured): void {
             $captured .= $t;
         }));
         $bar->output(3);
@@ -161,9 +159,7 @@ class ConsoleProgressBarTest extends TestCase
     public function testOutputNullPositionUsesPreviousPosition(): void
     {
         $captured = '';
-        $bar = new ConsoleProgressBar(5, [
-            'minSecondsBetweenRedraws' => 0,
-        ], new CallbackOutput(function (string $t) use (&$captured): void {
+        $bar = new ConsoleProgressBar(5, [], new CallbackOutput(function (string $t) use (&$captured): void {
             $captured .= $t;
         }));
         $bar->output(3);
@@ -290,10 +286,28 @@ class ConsoleProgressBarTest extends TestCase
     // Redraw throttling
     // ====================================================
 
-    public function testRedrawIsThrottledInTightLoop(): void
+    public function testRedrawIsNotThrottledByDefault(): void
     {
         $captured = '';
         $bar = new ConsoleProgressBar(3, [], new CallbackOutput(function (string $t) use (&$captured): void {
+            $captured .= $t;
+        }));
+
+        $this->assertSame(0.0, $bar->minSecondsBetweenRedraws);
+
+        $bar->output(1);
+        $captured = '';
+        $bar->output(2);
+
+        $this->assertStringContainsString('2/3', $captured);
+    }
+
+    public function testRedrawIsThrottledInTightLoop(): void
+    {
+        $captured = '';
+        $bar = new ConsoleProgressBar(3, [
+            'minSecondsBetweenRedraws' => 0.1,
+        ], new CallbackOutput(function (string $t) use (&$captured): void {
             $captured .= $t;
         }));
 
@@ -304,10 +318,30 @@ class ConsoleProgressBarTest extends TestCase
         $this->assertSame('', $captured);
     }
 
+    public function testFrameIsDrawnOnceIntervalHasPassed(): void
+    {
+        $captured = '';
+        $bar = new ConsoleProgressBar(3, [
+            'minSecondsBetweenRedraws' => 60,
+        ], new CallbackOutput(function (string $t) use (&$captured): void {
+            $captured .= $t;
+        }));
+
+        $bar->output(1);
+        $captured = '';
+
+        (new ReflectionProperty(ConsoleProgressBar::class, 'lastRedrawTime'))->setValue($bar, \microtime(true) - 120);
+        $bar->output(2);
+
+        $this->assertStringContainsString('2/3', $captured);
+    }
+
     public function testFinalFrameIsAlwaysPrinted(): void
     {
         $captured = '';
-        $bar = new ConsoleProgressBar(3, [], new CallbackOutput(function (string $t) use (&$captured): void {
+        $bar = new ConsoleProgressBar(3, [
+            'minSecondsBetweenRedraws' => 0.1,
+        ], new CallbackOutput(function (string $t) use (&$captured): void {
             $captured .= $t;
         }));
 
@@ -324,6 +358,7 @@ class ConsoleProgressBarTest extends TestCase
         $captured = '';
         $bar = new ConsoleProgressBar(3, [
             'showFinishReport' => false,
+            'minSecondsBetweenRedraws' => 0.1,
         ], new CallbackOutput(function (string $t) use (&$captured): void {
             $captured .= $t;
         }));
@@ -336,26 +371,12 @@ class ConsoleProgressBarTest extends TestCase
         $this->assertStringNotContainsString('Start:', $captured);
     }
 
-    public function testThrottlingCanBeDisabled(): void
-    {
-        $captured = '';
-        $bar = new ConsoleProgressBar(3, [
-            'minSecondsBetweenRedraws' => 0,
-        ], new CallbackOutput(function (string $t) use (&$captured): void {
-            $captured .= $t;
-        }));
-
-        $bar->output(1);
-        $captured = '';
-        $bar->output(2);
-
-        $this->assertStringContainsString('2/3', $captured);
-    }
-
     public function testMessageForcesRedraw(): void
     {
         $captured = '';
-        $bar = new ConsoleProgressBar(3, [], new CallbackOutput(function (string $t) use (&$captured): void {
+        $bar = new ConsoleProgressBar(3, [
+            'minSecondsBetweenRedraws' => 0.1,
+        ], new CallbackOutput(function (string $t) use (&$captured): void {
             $captured .= $t;
         }));
 
@@ -407,9 +428,7 @@ class ConsoleProgressBarTest extends TestCase
     public function testMultipleIncrementalOutputs(): void
     {
         $captured = '';
-        $bar = new ConsoleProgressBar(3, [
-            'minSecondsBetweenRedraws' => 0,
-        ], new CallbackOutput(function (string $t) use (&$captured): void {
+        $bar = new ConsoleProgressBar(3, [], new CallbackOutput(function (string $t) use (&$captured): void {
             $captured .= $t;
         }));
 
@@ -652,9 +671,7 @@ class ConsoleProgressBarTest extends TestCase
     public function testSpinnerAdvancesOnEachOutput(): void
     {
         $outputs = [];
-        $bar = new ConsoleProgressBar(5, [
-            'minSecondsBetweenRedraws' => 0,
-        ], new CallbackOutput(function (string $t) use (&$outputs): void {
+        $bar = new ConsoleProgressBar(5, [], new CallbackOutput(function (string $t) use (&$outputs): void {
             $outputs[] = $t;
         }));
 
@@ -673,9 +690,7 @@ class ConsoleProgressBarTest extends TestCase
     public function testSpinnerWrapsAroundAfterFullCycle(): void
     {
         $outputs = [];
-        $bar = new ConsoleProgressBar(5, [
-            'minSecondsBetweenRedraws' => 0,
-        ], new CallbackOutput(function (string $t) use (&$outputs): void {
+        $bar = new ConsoleProgressBar(5, [], new CallbackOutput(function (string $t) use (&$outputs): void {
             $outputs[] = $t;
         }));
 

@@ -103,11 +103,13 @@ class ConsoleProgressBar
     /**
      * Minimum interval in seconds between progress bar redraws.
      *
-     * Prevents flooding the output in tight loops: a frame requested sooner than
-     * this interval after the previous one is skipped. `0.0` disables throttling.
-     * Messages and the final frame at the limit are always printed regardless.
+     * `0.0` (the default) redraws on every call, which keeps the historical
+     * behaviour and never drops a frame. Set a positive interval (for example
+     * `0.1`) to cheapen tight loops: a frame requested sooner than this interval
+     * after the previous one is skipped. Messages and the final frame at the
+     * limit are always printed regardless.
      */
-    public float $minSecondsBetweenRedraws = 0.1;
+    public float $minSecondsBetweenRedraws = 0.0;
 
     /** Date/time format for message timestamps and finish report (PHP date format) */
     public string $timeMessageFormat = 'd.m.Y H:i:s';

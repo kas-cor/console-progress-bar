@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- `minSecondsBetweenRedraws` now defaults to `0` (no throttling): every `output()` call draws a frame again, so existing consumers do not silently lose frames. Set a positive interval such as `0.1` to throttle tight loops
+
 ## [0.3.0] - 2026-12-08
 
 ### Added

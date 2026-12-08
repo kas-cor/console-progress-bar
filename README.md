@@ -182,10 +182,10 @@ $progressBar = new ConsoleProgressBar(5, ['useAnsi' => false]);
 
 ### Redraw throttling
 
-Redraws are throttled by `minSecondsBetweenRedraws` (default `0.1` second), so tight loops do not write on every iteration. A printed message, the final frame at the limit, and the finish report are always emitted. Set it to `0` to redraw on every call:
+By default every `output()` call draws a frame. For tight loops set `minSecondsBetweenRedraws` to a positive interval, and frames arriving sooner than that are skipped. A printed message, the final frame at the limit, and the finish report are always emitted:
 
 ```php
-$progressBar = new ConsoleProgressBar(1_000_000, ['minSecondsBetweenRedraws' => 0]);
+$progressBar = new ConsoleProgressBar(1_000_000, ['minSecondsBetweenRedraws' => 0.1]);
 ```
 
 ## Config reference
@@ -201,7 +201,7 @@ $progressBar = new ConsoleProgressBar(1_000_000, ['minSecondsBetweenRedraws' => 
 | showEstimatedTime | boolean | Show estimated remaining time | `true` |
 | showFinishReport | boolean | Print the finish report automatically on completion (a manual `finishReport()` call prints regardless) | `true` |
 | useAnsi | boolean | Use `\r` and ANSI escape codes for in-place redraws; detected from the output handler by default | STDOUT TTY |
-| minSecondsBetweenRedraws | float | Minimum interval between redraws in seconds (`0` disables throttling) | `0.1` |
+| minSecondsBetweenRedraws | float | Minimum interval between redraws in seconds (`0` redraws on every call) | `0` |
 | timeMessageFormat | string | PHP date format for timestamps | `d.m.Y H:i:s` |
 | progressBarSize | int | Width of the progress bar in characters | `50` |
 | progressBarFullChar | string | Character for filled portion | `#` |
